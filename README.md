@@ -2,6 +2,36 @@
 
 > React 18 + Vite · Node.js + Express · MongoDB · Redis · Socket.io · JWT Auth
 
+![Node](https://img.shields.io/badge/Node.js-20-green)
+![React](https://img.shields.io/badge/React-18-blue)
+![MongoDB](https://img.shields.io/badge/MongoDB-7-brightgreen)
+![License](https://img.shields.io/badge/License-MIT-yellow)
+![CI](https://img.shields.io/github/actions/workflow/status/ishendrarai/ConnectX/ci.yml?branch=main&label=CI)
+
+---
+
+## Overview
+
+ConnectX is a full-stack social platform where users can follow each other, post content, get real-time notifications, and discover trending topics. Built as a production-grade reference for Node.js + React applications with dual-token JWT auth, Socket.io real-time events, and a Redis-backed caching layer.
+
+> 📸 **Screenshots:** Add screenshots to a `screenshots/` folder in the repo to preview the feed and notification UI here.
+
+---
+
+## Table of Contents
+
+- [Overview](#overview)
+- [Project Structure](#project-structure)
+- [Quick Start](#quick-start)
+- [API Reference](#api-reference)
+- [WebSocket Events](#websocket-events)
+- [Security Features](#security-features)
+- [Environment Variables](#environment-variables)
+- [Docker Compose](#docker-compose-optional)
+- [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
+- [License](#license)
+
 ---
 
 ## Project Structure
@@ -66,12 +96,14 @@ cd ../frontend && npm install
 
 ### 2. Configure environment
 
-Backend `.env` is pre-configured for local development.  
-For production, generate real secrets:
+Backend `.env` is pre-configured for local development. Minimum required values:
 
-```bash
-openssl rand -hex 32   # use output for JWT_ACCESS_SECRET
-openssl rand -hex 32   # use output for JWT_REFRESH_SECRET
+```env
+MONGO_URI=mongodb://127.0.0.1:27017/connectx
+JWT_ACCESS_SECRET=<run: openssl rand -hex 32>
+JWT_REFRESH_SECRET=<run: openssl rand -hex 32>
+# Optional — Redis is gracefully skipped if absent:
+# REDIS_URL=redis://localhost:6379
 ```
 
 Frontend `.env` points to `http://localhost:5000` by default — no changes needed for local dev.
@@ -146,17 +178,55 @@ Base URL: `http://localhost:5000/api/v1`
 
 ### Posts & Feed
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/posts?type=for-you&cursor=&limit=` | Cursor-paginated feed |
-| POST | `/posts` | Create post |
-| DELETE | `/posts/:id` | Delete own post |
-| POST | `/posts/:id/like` | Like post |
-| DELETE | `/posts/:id/like` | Unlike post |
-| POST | `/posts/:id/bookmark` | Bookmark post |
-| DELETE | `/posts/:id/bookmark` | Remove bookmark |
-| GET | `/posts/bookmarks` | My bookmarks |
-| GET | `/posts/user/:userId` | User's posts |
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/posts?type=for-you&cursor=&limit=` | Bearer | Cursor-paginated feed |
+| POST | `/posts` | Bearer | Create post |
+| DELETE | `/posts/:id` | Bearer | Delete own post |
+| POST | `/posts/:id/like` | Bearer | Like post |
+| DELETE | `/posts/:id/like` | Bearer | Unlike post |
+| POST | `/posts/:id/bookmark` | Bearer | Bookmark post |
+| DELETE | `/posts/:id/bookmark` | Bearer | Remove bookmark |
+| GET | `/posts/bookmarks` | Bearer | My bookmarks |
+| GET | `/posts/user/:userId` | — | User's posts |
+
+<details>
+<summary>📋 Example: POST /auth/register</summary>
+
+**Request body:**
+```json
+{
+  "username": "alex",
+  "email": "alex@connectx.io",
+  "password": "Password123!"
+}
+```
+
+**Response (201):**
+```json
+{
+  "user": { "id": "...", "username": "alex", "email": "alex@connectx.io" },
+  "accessToken": "<jwt>"
+}
+```
+</details>
+
+<details>
+<summary>📋 Example: POST /posts (create post)</summary>
+
+**Request body:**
+```json
+{ "content": "Hello ConnectX!", "hashtags": ["hello"] }
+```
+
+**Response (201):**
+```json
+{
+  "id": "...", "content": "Hello ConnectX!", "author": { "id": "...", "username": "alex" },
+  "likes": 0, "bookmarks": 0, "createdAt": "2024-01-01T00:00:00Z"
+}
+```
+</details>
 
 ### Users
 
@@ -240,7 +310,6 @@ Pass `auth: { token: '<accessToken>' }` in Socket.io handshake options.
 
 ```yaml
 # docker-compose.yml (add to project root)
-version: '3.9'
 services:
   mongo:
     image: mongo:7
@@ -286,3 +355,30 @@ volumes:
 **Socket.io not connecting** — Verify `VITE_SOCKET_URL` matches the backend URL. Check browser DevTools → Network → WS tab for the connection attempt.
 
 **JWT secret validation error** — Secrets must be at least 32 characters. Run `openssl rand -hex 32` to generate a valid one.
+
+---
+
+## Contributing
+
+Contributions are welcome! Here's the workflow:
+
+1. **Fork** the repository on GitHub, then clone your fork:
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/ConnectX.git
+   cd ConnectX
+   git remote add upstream https://github.com/ishendrarai/ConnectX.git
+   ```
+2. Create a feature branch: `git checkout -b feature/your-feature`
+3. Make your changes, then run the dev servers to verify
+4. Commit with a descriptive message: `git commit -m "feat: describe change"`
+5. Push and open a Pull Request against `main`
+
+**Commit types:** `feat` · `fix` · `docs` · `refactor` · `test` · `chore`
+
+To report bugs or suggest features, [open an issue](https://github.com/ishendrarai/ConnectX/issues) before writing code.
+
+---
+
+## License
+
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
